@@ -355,9 +355,10 @@ defmodule BotArmyLibraryIntelligence.Blackboard do
         |> Enum.filter(fn {key, _} -> String.starts_with?(key, "theories.") end)
         |> Enum.map(fn {_key, body} -> decode(body) end)
         |> Enum.reject(&is_nil/1)
-        |> Enum.filter(&(&1["kind"] == "theory"))
-        |> Enum.filter(&visible?(&1, opts))
-        |> Enum.filter(&(category == nil or theory_category(&1) == category))
+        |> Enum.filter(fn theory ->
+          theory["kind"] == "theory" and visible?(theory, opts) and
+            (category == nil or theory_category(theory) == category)
+        end)
 
       evidence =
         contents
@@ -501,8 +502,9 @@ defmodule BotArmyLibraryIntelligence.Blackboard do
         contents
         |> Enum.filter(fn {key, _} -> String.starts_with?(key, "theories.") end)
         |> Enum.map(fn {_key, body} -> decode(body) end)
-        |> Enum.filter(&(is_map(&1) and &1["kind"] == "theory"))
-        |> Enum.filter(&visible?(&1, opts))
+        |> Enum.filter(fn theory ->
+          is_map(theory) and theory["kind"] == "theory" and visible?(theory, opts)
+        end)
 
       evidence_counts =
         contents
@@ -600,10 +602,10 @@ defmodule BotArmyLibraryIntelligence.Blackboard do
 
   @spec bucket(keyword()) :: String.t()
   def bucket(opts \\ []) do
+    # Read-only compatibility with the key the bridge has always set. Delete
+    # this line the release after the salt pillar carries the new key.
     Keyword.get(opts, :bucket) ||
       Application.get_env(:bot_army_library_intelligence, :bucket) ||
-      # Read-only compatibility with the key the bridge has always set. Delete
-      # this line the release after the salt pillar carries the new key.
       Application.get_env(:bot_army_claude_bridge, :intelligence_blackboard_bucket) ||
       @default_bucket
   end
@@ -1019,6 +1021,6 @@ defmodule BotArmyLibraryIntelligence.Blackboard do
 
   defp fetch(_, _), do: nil
   defp missing_stream?(%{"code" => 404}), do: true
-  defp missing_stream?(%{"err_code" => 10059}), do: true
+  defp missing_stream?(%{"err_code" => 10_059}), do: true
   defp missing_stream?(_reason), do: false
 end

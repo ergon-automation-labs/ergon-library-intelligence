@@ -62,7 +62,9 @@ defmodule BotArmyLibraryIntelligence.BlackboardTest do
   describe "get_theory/2 evidence window" do
     setup do
       kv = start_kv()
-      assert {:ok, _} = Blackboard.post_theory(%{"id" => "feed", "statement" => "a stream"}, opts(kv))
+
+      assert {:ok, _} =
+               Blackboard.post_theory(%{"id" => "feed", "statement" => "a stream"}, opts(kv))
 
       for n <- 1..6 do
         stance = if n == 6, do: "refute", else: "support"
@@ -119,7 +121,9 @@ defmodule BotArmyLibraryIntelligence.BlackboardTest do
                  Blackboard.get_theory("feed", opts(kv, evidence_limit: bad))
       end
 
-      assert {:error, {:invalid, :since}} = Blackboard.get_theory("feed", opts(kv, since: "yesterday"))
+      assert {:error, {:invalid, :since}} =
+               Blackboard.get_theory("feed", opts(kv, since: "yesterday"))
+
       assert {:error, {:invalid, :since}} = Blackboard.get_theory("feed", opts(kv, since: 5))
     end
   end
@@ -175,7 +179,10 @@ defmodule BotArmyLibraryIntelligence.BlackboardTest do
       one_more = Blackboard.fit_evidence(t, budget + size(big_theory(1)["evidence"]) - 2)
 
       assert length(one_more["evidence"]) >= length(fit["evidence"])
-      assert size(Map.put(fit, "evidence", Enum.take(t["evidence"], -(fit["evidence_returned"] + 1)))) > budget
+
+      assert size(
+               Map.put(fit, "evidence", Enum.take(t["evidence"], -(fit["evidence_returned"] + 1)))
+             ) > budget
     end
 
     test "a budget below the theory's own text still answers, with no rows" do
