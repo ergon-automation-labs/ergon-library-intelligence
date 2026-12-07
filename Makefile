@@ -17,7 +17,8 @@ help:
 install:
 	$(MIX) deps.get
 
-compile:
+# common.mk owns `compile` (hash detection + logging) and calls this.
+_compile-impl:
 	$(MIX) compile
 
 test:
