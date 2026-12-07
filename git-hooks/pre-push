@@ -1,0 +1,46 @@
+#!/bin/sh
+# Bot Army pre-push shim — the gate lives in ONE file, not one copy per repo.
+#
+# Every fleet repo commits this tiny file as git-hooks/pre-push (with
+# `git config core.hooksPath git-hooks`) and this shim execs the real gate at
+# scripts/bot-helpers/pre-push in the elixir_bots monorepo.
+#
+# Why: the gate used to be copied into 125 repos, so a fix reached nobody until
+# a sweeper rewrote 125 files, and a repo whose copy had drifted (or that was
+# never classified) silently pushed without it. A copy that must change in
+# lockstep with 124 others is a divergence cost, not an asset.
+#
+# It resolves the canonical hook in this order:
+#   1. $BOT_ARMY_HOOK                     (one push / one CI job)
+#   2. git config botArmy.canonicalHook   (set once per machine:
+#                                         make install-push-gate)
+#   3. $HOME/code/elixir_bots/scripts/bot-helpers/pre-push
+#
+# If none resolves it REFUSES the push. A gate that cannot find itself must
+# stop the push, not pass it — "silently skipped" is the failure this replaces.
+
+set -eu
+
+canonical=""
+try() {
+  [ -n "$1" ] && [ -f "$1" ] && [ -x "$1" ] && [ "$1" != "$0" ] || return 1
+  canonical="$1"
+}
+
+if [ -n "${BOT_ARMY_HOOK:-}" ]; then try "$BOT_ARMY_HOOK" || true; fi
+if [ -z "$canonical" ]; then
+  try "$(git config --get botArmy.canonicalHook 2>/dev/null || true)" || true
+fi
+if [ -z "$canonical" ]; then
+  try "${HOME:-/nonexistent}/code/elixir_bots/scripts/bot-helpers/pre-push" || true
+fi
+
+if [ -z "$canonical" ]; then
+  echo "❌ pre-push: the fleet's canonical hook was not found — refusing to push." >&2
+  echo "   Looked at \$BOT_ARMY_HOOK, git config botArmy.canonicalHook, and ~/code/elixir_bots." >&2
+  echo "   Fix once per machine:  cd ~/code/elixir_bots && make install-push-gate" >&2
+  echo "   or for one push:       BOT_ARMY_HOOK=/path/to/scripts/bot-helpers/pre-push git push" >&2
+  exit 1
+fi
+
+exec "$canonical" "$@"
